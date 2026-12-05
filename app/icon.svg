@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Favicon «Вершина»: the A with a signal-red peak -->
+  <rect width="64" height="64" fill="#0B0A12"/>
+  <defs>
+    <clipPath id="a"><path d="M24 8h16l18 50H44.5l-3.6-10.5H23.1L19.5 58H6zM32 22.5 26.4 39h11.2z"/></clipPath>
+  </defs>
+  <g clip-path="url(#a)">
+    <rect width="64" height="64" fill="#F2EFEA"/>
+    <rect width="64" height="21" fill="#E3120B"/>
+  </g>
+  <rect x="10" y="21" width="44" height="3" fill="#0B0A12" clip-path="url(#a)"/>
+</svg>
