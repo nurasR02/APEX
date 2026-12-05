@@ -2,7 +2,7 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Problem } from '@/lib/problems';
-import { DIFFICULTY_LABEL, plural } from '@/lib/apex/platform';
+import { DIFFICULTY_LABEL } from '@/lib/apex/platform';
 
 interface ProblemDescriptionProps {
   problem: Problem;
@@ -12,9 +12,7 @@ export default function ProblemDescription({ problem }: ProblemDescriptionProps)
   return (
     <div className="space-y-8 p-6 md:p-8">
       <div>
-        <p className="label text-mist">
-          Задача · {problem.testCases.length} {plural(problem.testCases.length, ['тест', 'теста', 'тестов'])}
-        </p>
+        <p className="label text-mist">Задача</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <h1 className="h-section text-[28px] md:text-[32px]">{problem.name}</h1>
           <Badge variant="secondary">{DIFFICULTY_LABEL[problem.difficulty] ?? problem.difficulty}</Badge>

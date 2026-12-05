@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
+import type { Id } from '@/convex/_generated/dataModel'
 import { useUser } from '@/lib/hooks/useUser'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -20,11 +21,11 @@ import TextFx from '@/components/apex/motion/TextFx'
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toString().padStart(2, '0')}`
 
-interface Player {
-  id: string
-  name: string
-  hasSubmitted: boolean
-  submissionTime?: number
+type MatchResult = {
+  passed?: number
+  total?: number
+  results?: Array<{ expectedOutput: string; actualOutput: string; error?: string }>
+  stderr?: string
 }
 
 export default function MatchPage() {
@@ -36,23 +37,14 @@ export default function MatchPage() {
   const [selectedLanguage, setSelectedLanguage] = useState<SupportedLanguage>('python')
   const [code, setCode] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [submissionResult, setSubmissionResult] = useState<any>(null)
+  const [submissionResult, setSubmissionResult] = useState<MatchResult | null>(null)
   const [timeElapsed, setTimeElapsed] = useState(0)
   const [isPageVisible, setIsPageVisible] = useState(true)
 
   // Get match data with real-time subscription
-  const match = useQuery(api.matches.subscribeToMatch, { matchId: matchId as any })
-  
-  // Get user data for both players
-  const player1 = useQuery(api.users.getUserById, 
-    match?.userId1 ? { userId: match.userId1 } : "skip"
-  )
-  const player2 = useQuery(api.users.getUserById, 
-    match?.userId2 ? { userId: match.userId2 } : "skip"
-  )
+  const match = useQuery(api.matches.subscribeToMatch, { matchId: matchId as Id<'matches'> })
 
   // Mutations
-  const markMatchWon = useMutation(api.matches.markMatchWon)
   const forfeitMatch = useMutation(api.matches.forfeitMatch)
   const cancelMatch = useMutation(api.matches.cancelMatch)
 
@@ -63,36 +55,28 @@ export default function MatchPage() {
   const isPlayer1 = match?.userId1 === userId
   const isPlayer2 = match?.userId2 === userId
   const isInMatch = isPlayer1 || isPlayer2
-  const opponent = isPlayer1 ? player2 : player1
+  const opponentName = (isPlayer1 ? match?.player2Name : match?.player1Name) || 'соперник'
 
   // Anti-cheat: Page Visibility API
   const handleVisibilityChange = useCallback(() => {
     if (document.hidden && match?.status === 'in-progress' && isInMatch) {
       setIsPageVisible(false)
       // Forfeit the match if user switches tabs or minimizes
-      forfeitMatch({ 
-        matchId: matchId as any, 
-        userId: userId!,
-        reason: "switched_tab"
-      })
+      forfeitMatch({ matchId: matchId as Id<'matches'>, reason: 'switched_tab' })
     } else {
       setIsPageVisible(true)
     }
-  }, [match?.status, isInMatch, forfeitMatch, matchId, userId])
+  }, [match?.status, isInMatch, forfeitMatch, matchId])
 
   // Anti-cheat: Before unload
   const handleBeforeUnload = useCallback((event: BeforeUnloadEvent) => {
     if (match?.status === 'in-progress' && isInMatch) {
       // Forfeit the match if user leaves the page
-      forfeitMatch({ 
-        matchId: matchId as any, 
-        userId: userId!,
-        reason: "left_page"
-      })
+      forfeitMatch({ matchId: matchId as Id<'matches'>, reason: 'left_page' })
       event.preventDefault()
       event.returnValue = ''
     }
-  }, [match?.status, isInMatch, forfeitMatch, matchId, userId])
+  }, [match?.status, isInMatch, forfeitMatch, matchId])
 
   // Set up anti-cheat listeners
   useEffect(() => {
@@ -149,14 +133,18 @@ export default function MatchPage() {
 
     setIsSubmitting(true)
     try {
-      // Submit code to Judge0
-      const response = await fetch('/api/judge0/submit', {
+      // The server runs the hidden tests and, if they all pass, records the win.
+      // The browser used to compare the output itself and declare its own win.
+      const response = await fetch('/api/judge0/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          source_code: code,
-          language_id: selectedLanguage,
-          stdin: problem.testCases[0].input,
+          problemId: problem.id,
+          code,
+          language: selectedLanguage,
+          timeTaken: timeElapsed,
+          hintsUsed: 0,
+          matchId,
         }),
       })
 
@@ -166,12 +154,6 @@ export default function MatchPage() {
         return
       }
       setSubmissionResult(result)
-
-      // Check if solution is correct
-      if (result.status?.id === 3 && result.stdout?.trim() === problem.testCases[0].expectedOutput.trim()) {
-        // Mark as winner
-        await markMatchWon({ matchId: matchId as any, winnerId: userId })
-      }
     } catch (error) {
       console.error('Submission error:', error)
       setSubmissionResult({ stderr: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.' })
@@ -184,7 +166,7 @@ export default function MatchPage() {
     if (match?.status === 'waiting' && isInMatch) {
       // Cancel the match if still waiting
       try {
-        await cancelMatch({ userId: userId! })
+        await cancelMatch({})
         router.push('/arena')
       } catch (error) {
         console.error('Error canceling match:', error)
@@ -209,11 +191,7 @@ export default function MatchPage() {
     )
   }
 
-  const opponentName = opponent?.username || 'соперник'
-  const passed =
-    submissionResult &&
-    submissionResult.status?.id === 3 &&
-    submissionResult.stdout?.trim() === problem?.testCases[0].expectedOutput.trim()
+  const passed = Boolean(submissionResult && submissionResult.total && submissionResult.passed === submissionResult.total)
   const won = match.winnerId === userId
 
   return (
@@ -359,12 +337,16 @@ export default function MatchPage() {
 
             {submissionResult && (
               <div className="max-h-[40%] shrink-0 overflow-auto border-t border-line bg-night-0 p-4 font-mono text-[14px] md:p-6">
-                <p className={passed ? 'text-paper' : 'text-scarlet'}>{passed ? '✓ Тест пройден' : '✗ Тест не пройден'}</p>
+                <p className={passed ? 'text-paper' : 'text-scarlet'}>
+                  {passed
+                    ? '✓ Все тесты пройдены'
+                    : `✗ Тесты: ${submissionResult.passed ?? 0} из ${submissionResult.total ?? 0}`}
+                </p>
                 <dl className="mt-3 grid grid-cols-[120px_1fr] gap-y-2">
                   <dt className="text-mist">Ожидалось</dt>
-                  <dd className="whitespace-pre-wrap break-all">{problem.testCases[0].expectedOutput}</dd>
+                  <dd className="whitespace-pre-wrap break-all">{submissionResult.results?.[0]?.expectedOutput ?? problem.sampleOutput}</dd>
                   <dt className="text-mist">Ваш вывод</dt>
-                  <dd className="whitespace-pre-wrap break-all">{submissionResult.stdout || 'пусто'}</dd>
+                  <dd className="whitespace-pre-wrap break-all">{submissionResult.results?.[0]?.actualOutput || 'пусто'}</dd>
                   {submissionResult.stderr && (
                     <>
                       <dt className="text-scarlet">Ошибка</dt>

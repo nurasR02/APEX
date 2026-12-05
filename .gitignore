@@ -40,3 +40,6 @@ next-env.d.ts
 
 # clerk configuration
 /.clerk/
+
+# test compile output
+.test-build/

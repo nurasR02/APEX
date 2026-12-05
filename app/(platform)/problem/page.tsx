@@ -13,16 +13,13 @@ import type { SupportedLanguage } from '@/lib/judge0';
 import { getProblemById } from '@/lib/problems';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser } from '@/lib/hooks/useUser';
-import { useMutation } from 'convex/react';
-import { api } from '@/convex/_generated/api';
 
 type View = 'problem' | 'editor' | 'output';
 
 function ProblemPageContent() {
   const router = useRouter();
-  const { userId } = useUser();
-  const submitSolution = useMutation(api.submissions.submitSolution);
-  
+  useUser();
+
   const [language, setLanguage] = useState<SupportedLanguage>('python');
   const [code, setCode] = useState('');
   const [output, setOutput] = useState('');
@@ -72,15 +69,13 @@ function ProblemPageContent() {
     setView('output');
 
     try {
-      // Use the first test case for running
-      const testCase = problem.testCases[0];
       const response = await fetch('/api/judge0/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code,
           language,
-          stdin: testCase.input,
+          stdin: problem.sampleInput,
         }),
       });
 
@@ -95,7 +90,7 @@ function ProblemPageContent() {
         setOutput(`Ошибка: ${result.error || 'не удалось запустить код'}\n`);
       } else {
         setOutput(
-          `Ввод: ${testCase.input}\nВывод: ${result.output}\nОжидалось: ${testCase.expectedOutput}\nВремя: ${result.executionTime} с\nПамять: ${result.memory} КБ`,
+          `Ввод: ${problem.sampleInput}\nВывод: ${result.output}\nОжидалось: ${problem.sampleOutput}\nВремя: ${result.executionTime} с\nПамять: ${result.memory} КБ`,
         );
       }
     } catch (error) {
@@ -120,9 +115,11 @@ function ProblemPageContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          problemId: problem.id,
           code,
           language,
-          testCases: problem.testCases,
+          timeTaken: startTime ? Math.round((Date.now() - startTime) / 1000) : 0,
+          hintsUsed,
         }),
       });
 
@@ -162,28 +159,9 @@ function ProblemPageContent() {
         outputText += '✓ Все тесты пройдены. Засчитываю решение…\n';
         setOutput(outputText);
         
-        // Calculate time taken
+        // The judging route already recorded this run.
         const timeTaken = startTime ? Math.round((Date.now() - startTime) / 1000) : 0;
-        
-        // Record submission in Convex
-        if (userId) {
-          try {
-            await submitSolution({
-              userId,
-              problemId: problem.id,
-              isCorrect: true,
-              timeTaken,
-              hintsUsed,
-              code,
-              language,
-              executionTime: testResults.results[0]?.executionTime || '0.001',
-              memory: testResults.results[0]?.memory || 0,
-            });
-          } catch (error) {
-            console.error('Failed to record submission:', error);
-          }
-        }
-        
+
         // Redirect to success page with data
         const successData = {
           problemId: problem.id,
@@ -203,23 +181,6 @@ function ProblemPageContent() {
         return;
       } else {
         outputText += '✗ Есть непройденные тесты. Исправьте решение и отправьте снова.\n';
-        
-        // Record failed submission in Convex
-        if (userId) {
-          try {
-            await submitSolution({
-              userId,
-              problemId: problem.id,
-              isCorrect: false,
-              timeTaken: startTime ? Math.round((Date.now() - startTime) / 1000) : 0,
-              hintsUsed,
-              code,
-              language,
-            });
-          } catch (error) {
-            console.error('Failed to record submission:', error);
-          }
-        }
       }
 
       setOutput(outputText);

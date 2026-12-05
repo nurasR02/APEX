@@ -3,19 +3,14 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
 import { SignOutButton } from '@clerk/nextjs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { LEVELS, XP_PER_PROBLEM, WEEKDAYS, weekdayIndex, levelOf } from '@/lib/progress';
+import { startOfLocalDay } from '@/lib/streak';
 import NightSteps from '../NightSteps';
-import Relief from '../Relief';
 import TextFx from '../motion/TextFx';
-
-/** Camps on the way up: how many solved problems each one needs. */
-export const CAMPS = [
-  { at: 0, name: 'Подножие' },
-  { at: 3, name: 'Лагерь 1' },
-  { at: 6, name: 'Лагерь 2' },
-  { at: 9, name: 'Штурм' },
-  { at: 12, name: 'Вершина' },
-];
-const METERS_PER_PROBLEM = 100;
+import Identicon from './Identicon';
+import VisitCalendar from './VisitCalendar';
+import Achievements from './Achievements';
 
 export type ProfileData = {
   username?: string;
@@ -28,79 +23,25 @@ export type ProfileData = {
   correctSubmissions: number;
   averageTime: number;
   arena: { totalMatches: number; wins: number; winRate: number; forfeits: number };
-  /** correct submissions, any order: used to draw the climb */
-  solves: { problemId: string; submittedAt: number }[];
   totalProblems: number;
+  /** local day starts the user opened the site */
+  visitDays: number[];
 };
 
 const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties;
 
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-/** "октября 2026" — month in the genitive, as in "с октября" */
 function sinceLabel(ts: number) {
   const dt = new Date(ts);
   return `${MONTHS_GEN[dt.getMonth()]} ${dt.getFullYear()}`;
 }
 
-function campOf(solved: number) {
-  let i = 0;
-  CAMPS.forEach((c, k) => {
-    if (solved >= c.at) i = k;
-  });
-  return i;
-}
-
-/** The personal climb: one point per first solve of a problem, camps as markers, the current point is the peak. */
-function Climb({ solves }: { solves: ProfileData['solves'] }) {
-  const firsts: number[] = [];
-  const seen = new Set<string>();
-  [...solves]
-    .sort((a, b) => a.submittedAt - b.submittedAt)
-    .forEach((s) => {
-      if (!seen.has(s.problemId)) {
-        seen.add(s.problemId);
-        firsts.push(s.submittedAt);
-      }
-    });
-
-  const W = 1200;
-  const GUTTER = 190; // camp names live on the right, clear of the line
-  const H = 280;
-  const top = 40;
-  const bottom = 40;
-  const maxY = Math.max(CAMPS[CAMPS.length - 1].at, firsts.length);
-  const n = firsts.length;
-  const x = (i: number) => 16 + (n === 0 ? 0 : (i / n) * (W - GUTTER - 40));
-  const y = (v: number) => H - bottom - (v / maxY) * (H - top - bottom);
-  const pts = [[x(0), y(0)], ...firsts.map((_, i) => [x(i + 1), y(i + 1)])];
-  const line = pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ');
-  const area = `${line} L${pts[pts.length - 1][0]} ${H - bottom} L${x(0)} ${H - bottom} Z`;
-
+function Tile({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <figure data-draw className="w-full">
-      <div tabIndex={0} role="region" aria-label="График подъёма, прокручивается вбок" className="-mx-4 overflow-x-auto px-4 md:mx-0 md:overflow-visible md:px-0">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full min-w-[720px]" role="img" aria-label={`Подъём: ${n} решённых задач`}>
-        {CAMPS.map((c) => (
-          <g key={c.name}>
-            <line x1={0} x2={W - GUTTER + 10} y1={y(c.at)} y2={y(c.at)} stroke="#F2EFEA" strokeOpacity={c.at ? 0.1 : 0.22} strokeDasharray={c.at ? '4 6' : undefined} />
-            <text x={W - GUTTER + 24} y={y(c.at) + 4} fill={n >= c.at ? '#F2EFEA' : '#8E8296'} fontSize={13} style={{ fontFamily: 'var(--font-anonymous)', letterSpacing: '0.14em' }}>
-              {c.name.toUpperCase()} · {c.at * METERS_PER_PROBLEM}
-            </text>
-          </g>
-        ))}
-        {n > 0 && (
-          <>
-            <path d={area} fill="#2B0D19" className="grow" />
-            <path d={line} pathLength={1} className="draw" fill="none" stroke="#F2EFEA" strokeWidth={2} strokeLinejoin="round" />
-            {pts.slice(1, -1).map(([px, py], i) => (
-              <path key={i} className="pop" style={d(200 + (i / n) * 1400)} d={`M${px} ${py - 6} L${px + 5} ${py + 4} L${px - 5} ${py + 4} Z`} fill="#F2EFEA" />
-            ))}
-            <circle className="pop" style={d(1600)} cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r={8} fill="#E3120B" />
-          </>
-        )}
-      </svg>
-      </div>
-    </figure>
+    <div className="border border-line-strong bg-surface p-5">
+      <span className="num block text-[40px] leading-none md:text-[52px]">{value}</span>
+      <span className="mt-3 block text-[16px] text-paper/85">{label}</span>
+    </div>
   );
 }
 
@@ -117,51 +58,104 @@ function Rows({ rows }: { rows: { k: string; v: ReactNode }[] }) {
   );
 }
 
-/** Profile as a personal mountain: initial in relief, altitude and camps, the climb, then the numbers. */
+/** The six steps of the climb, with the line filling up to where you are. */
+function Ladder({ xp }: { xp: number }) {
+  const level = levelOf(xp);
+  return (
+    <ol className="-mx-4 flex gap-0 overflow-x-auto px-4 md:mx-0 md:px-0">
+      {LEVELS.map((l, i) => {
+        const reached = i <= level.index;
+        const lineFilled = i < level.index;
+        return (
+          <li key={l.name} className="flex min-w-[104px] flex-1 flex-col items-center">
+            <div className="flex w-full items-center">
+              <span aria-hidden className={`h-[2px] flex-1 ${i === 0 ? 'bg-transparent' : lineFilled || reached ? 'bg-paper' : 'bg-line-strong'}`} />
+              <span
+                className={`num flex h-11 w-11 shrink-0 items-center justify-center border-[1.5px] text-[18px] ${
+                  i === level.index
+                    ? 'border-signal bg-signal text-ink'
+                    : reached
+                      ? 'border-paper text-paper'
+                      : 'border-line-strong text-paper/85'
+                }`}
+              >
+                {i + 1}
+              </span>
+              <span aria-hidden className={`h-[2px] flex-1 ${i === LEVELS.length - 1 ? 'bg-transparent' : lineFilled ? 'bg-paper' : 'bg-line-strong'}`} />
+            </div>
+            <span className={`mt-3 text-center text-[15px] ${reached ? 'font-semibold text-paper' : 'text-paper/85'}`}>{l.name}</span>
+            <span className="label mt-1 text-paper/85">{l.at}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** This week, Monday to Sunday: which days you showed up. */
+function WeekRow({ visitDays, today }: { visitDays: number[]; today: number }) {
+  const visited = new Set(visitDays);
+  const monday = today - weekdayIndex(today) * 86_400_000;
+  return (
+    <ul className="mt-6 grid grid-cols-7 gap-2">
+      {WEEKDAYS.map((name, i) => {
+        const day = monday + i * 86_400_000;
+        const here = visited.has(day);
+        const isToday = day === today;
+        return (
+          <li
+            key={name}
+            className={`flex flex-col items-center gap-2 border-[1.5px] py-3 ${
+              isToday ? 'border-signal' : here ? 'border-paper' : 'border-line-strong'
+            } ${here ? 'bg-plum' : 'bg-night'}`}
+          >
+            <span aria-hidden className={`h-3 w-3 ${here ? 'bg-signal' : 'bg-line-strong'}`} />
+            <span className={`text-[15px] ${here ? 'font-semibold text-paper' : 'text-paper/85'}`}>{name}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function ProfileView({ data, children }: { data: ProfileData; children?: ReactNode }) {
   const name = data.username || 'Без имени';
-  const initial = (name.trim()[0] || 'A').toUpperCase();
-  const camp = campOf(data.totalSolved);
-  const next = CAMPS[camp + 1];
-  const altitude = data.totalSolved * METERS_PER_PROBLEM;
-  const left = next ? next.at - data.totalSolved : 0;
+  const xp = data.totalSolved * XP_PER_PROBLEM;
+  const level = levelOf(xp);
   const joined = data.joinedAt ? sinceLabel(data.joinedAt) : null;
+  const today = startOfLocalDay(Date.now());
 
   return (
     <>
-      {/* Hero: your letter in relief — one mountain, yours */}
       <section className="relative overflow-hidden">
         <NightSteps cx={18} cy={38} count={22} parallax ripple />
         <div className="container-apex relative grid gap-10 py-14 md:py-20 lg:grid-cols-12 lg:items-center">
-          <div className="rise lg:col-span-4" style={d(0)}>
-            <Relief text={initial} className="h-auto w-full max-w-[260px]" title={`Символ ${name}`} />
+          <div className="rise lg:col-span-3" style={d(0)}>
+            <Identicon name={name} className="h-auto w-full max-w-[220px] border border-line-strong" />
           </div>
-          <div className="lg:col-span-7 lg:col-start-6">
-            <p className="rise label text-paper/85" style={d(80)}>
-              Профиль{joined ? ` · с ${joined}` : ''}
+
+          <div className="lg:col-span-8 lg:col-start-5">
+            <p className="rise text-[16px] text-paper/85" style={d(80)}>
+              Уровень {level.index + 1}
+              {joined ? ` · с ${joined}` : ''}
             </p>
-            <h1 className="rise h-display mt-4 break-words text-[44px] md:text-[72px]" style={d(140)}>
+            <h1 className="rise h-display mt-3 break-words text-[44px] md:text-[72px]" style={d(140)}>
               <TextFx variant="blueprint" delay={150} text={name} />
             </h1>
-            <p className="rise mt-4 text-[20px] text-paper/90" style={d(220)}>
-              Высота{' '}
-              <span className="num text-[28px]">
-                <TextFx variant="odometer" delay={300} text={altitude.toLocaleString('ru-RU')} />
-              </span>{' '}
-              м ·{' '}
-              <span className="accent-word text-[24px]">{CAMPS[camp].name}</span>
+            <p className="rise mt-4 text-[22px] text-paper" style={d(220)}>
+              <span className="accent-word text-[26px]">{level.name}</span>
+              {level.next ? (
+                <>
+                  {' '}— до «{level.next.name}» ещё{' '}
+                  <span className="num text-[26px]">{level.toNext}</span> опыта
+                </>
+              ) : (
+                ' — выше некуда'
+              )}
             </p>
 
-            {/* progress to the next camp, in steps */}
-            <div className="rise mt-6 max-w-lg" style={d(300)}>
-              <div className="grid grid-cols-12 gap-1" aria-hidden>
-                {Array.from({ length: data.totalProblems }, (_, i) => (
-                  <span key={i} className={`h-3 ${i < data.totalSolved ? 'bg-paper' : 'bg-line-strong'}`} />
-                ))}
-              </div>
-              <p className="label mt-3 text-paper/80">
-                {next ? `До «${next.name}» — ${left} ${left === 1 ? 'задача' : left < 5 ? 'задачи' : 'задач'}` : 'Вершина взята. Все задачи решены.'}
-              </p>
+            <div className="rise mt-5 h-3 max-w-lg bg-line-strong" aria-hidden style={d(300)}>
+              <div className="h-full bg-paper" style={{ width: `${Math.round(level.fill * 100)}%` }} />
             </div>
 
             <div className="rise mt-8 flex flex-col gap-3 sm:flex-row sm:items-center" style={d(380)}>
@@ -172,7 +166,7 @@ export default function ProfileView({ data, children }: { data: ProfileData; chi
                 Арена 1 на 1
               </Link>
               <SignOutButton redirectUrl="/">
-                <button type="button" className="label px-2 py-3 text-paper/85 transition-colors hover:text-paper">
+                <button type="button" className="px-2 py-3 text-[16px] text-paper/85 transition-colors hover:text-paper">
                   Выйти
                 </button>
               </SignOutButton>
@@ -182,117 +176,96 @@ export default function ProfileView({ data, children }: { data: ProfileData; chi
       </section>
 
       <div className="container-apex pb-24">
-        {/* Numbers */}
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-10 pt-14 lg:grid-cols-4">
-          {[
-            { n: data.totalSolved, suffix: '', l: 'задач решено' },
-            { n: data.currentStreak, suffix: '', l: 'дней подряд' },
-            { n: data.successRate, suffix: '%', l: 'верных отправок' },
-            { n: data.bestTime ?? 0, suffix: data.bestTime ? ' с' : '', l: 'лучшее время', empty: !data.bestTime },
-          ].map((s, i) => (
-            <div key={s.l} data-reveal style={d(i * 100)} className="border-t border-line pt-6">
-              <dt className="sr-only">{s.l}</dt>
-              <dd>
-                {s.empty ? (
-                  <span className="num block text-[56px] md:text-[80px]">—</span>
-                ) : (
-                  <span className="num block text-[56px] md:text-[80px]">
-                    <TextFx variant="odometer" delay={i * 100} text={String(s.n)} />
-                    {s.suffix}
-                  </span>
-                )}
-                <span className="mt-3 block text-paper/80">{s.l}</span>
-              </dd>
-            </div>
-          ))}
+        <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Tile value={<TextFx variant="odometer" text={String(xp)} />} label="опыт" />
+          <Tile value={<TextFx variant="odometer" text={String(data.totalSolved)} />} label="задач решено" />
+          <Tile value={<TextFx variant="odometer" text={String(data.currentStreak)} />} label="дней подряд" />
+          <Tile value={<TextFx variant="odometer" text={String(data.visitDays.length)} />} label="дней на сайте" />
         </dl>
 
-        {/* The climb */}
-        <section className="mt-20">
-          <p data-reveal className="label text-paper/85">
-            Ваш подъём
-          </p>
-          <h2 data-reveal style={d(80)} className="h-section mt-3 text-[32px] md:text-[44px]">
-            Каждая задача — <span className="accent-word">шаг вверх</span>
+        <section className="mt-16">
+          <h2 data-reveal className="h-section text-[28px] md:text-[36px]">
+            Ваш <span className="accent-word">подъём</span>
           </h2>
           <div className="mt-8">
-            {data.totalSolved > 0 ? (
-              <Climb solves={data.solves} />
-            ) : (
-              <div data-reveal className="border border-dashed border-line-strong p-8">
-                <p className="h-section text-[24px]">Первая задача — первый шаг</p>
-                <p className="mt-2 text-paper/80">Решите «Sleep In» — здесь появится ваш подъём.</p>
-                <Link href="/problem?id=sleep-in" className="btn btn-ghost arrow-nudge mt-6">
-                  Решить <span className="arrow">→</span>
-                </Link>
-              </div>
-            )}
+            <Ladder xp={xp} />
           </div>
-          <ol className="mt-8 grid grid-cols-1 gap-px bg-line sm:grid-cols-5">
-            {CAMPS.map((c, i) => {
-              const reached = data.totalSolved >= c.at;
-              const here = i === camp;
-              return (
-                <li key={c.name} data-reveal style={d(i * 90)} className={`p-4 ${here ? 'bg-plum' : 'bg-night'}`}>
-                  <span className="label flex items-center gap-2 text-paper/85">
-                    <span aria-hidden className={i === CAMPS.length - 1 ? `h-2 w-2 rounded-full ${reached ? 'bg-signal' : 'bg-mist'}` : `text-[9px] ${reached ? 'text-paper' : 'text-paper/85'}`}>
-                      {i === CAMPS.length - 1 ? '' : '▲'}
-                    </span>
-                    {c.at * METERS_PER_PROBLEM} м
-                  </span>
-                  <p className={`mt-2 text-[16px] font-semibold ${reached ? 'text-paper' : 'text-paper/85'}`}>{c.name}</p>
-                  {here && <p className="label mt-1 text-paper/80">Вы здесь</p>}
-                </li>
-              );
-            })}
-          </ol>
         </section>
 
-        {/* Details */}
-        <div className="mt-20 grid gap-10 lg:grid-cols-3">
-          <section data-reveal className="border border-line-strong bg-surface p-6">
-            <p className="label text-paper/85">Арена · 1 на 1</p>
-            <p className="mt-4 flex items-baseline gap-3">
-              <span className="num text-[64px]">
-                <TextFx variant="odometer" text={String(data.arena.wins)} />
-              </span>
-              <span className="text-paper/80">
-                {data.arena.wins === 1 ? 'победа' : data.arena.wins > 1 && data.arena.wins < 5 ? 'победы' : 'побед'} из {data.arena.totalMatches}
-              </span>
-            </p>
-            <div className="mt-4 h-2 bg-line-strong" aria-hidden>
-              <div className="h-full bg-paper" style={{ width: `${data.arena.winRate}%` }} />
-            </div>
-            <p className="label mt-3 text-paper/80">
-              {data.arena.winRate}% побед · сдался {data.arena.forfeits}
-            </p>
-            <Link href="/arena" className="arrow-nudge label mt-6 inline-block text-paper">
-              Сыграть матч <span className="arrow">→</span>
-            </Link>
-          </section>
-          <section data-reveal style={d(100)}>
-            <h2 className="h-section text-[22px]">Отправки</h2>
-            <Rows
-              rows={[
-                { k: 'Всего', v: data.totalSubmissions },
-                { k: 'Верных', v: data.correctSubmissions },
-                { k: 'Среднее время', v: `${data.averageTime} с` },
-              ]}
-            />
-          </section>
-          <section data-reveal style={d(200)}>
-            <h2 className="h-section text-[22px]">Аккаунт</h2>
-            <Rows
-              rows={[
-                { k: 'Имя', v: name },
-                { k: 'С нами с', v: data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('ru-RU') : '—' },
-                { k: 'Задач в тренажёре', v: data.totalProblems },
-              ]}
-            />
-          </section>
-        </div>
+        <section className="mt-16">
+          <h2 data-reveal className="h-section text-[28px] md:text-[36px]">Эта неделя</h2>
+          <WeekRow visitDays={data.visitDays} today={today} />
+        </section>
 
-        {children}
+        <Tabs defaultValue="journal" className="mt-16 gap-8">
+          <TabsList>
+            <TabsTrigger value="journal">Журнал</TabsTrigger>
+            <TabsTrigger value="awards">Достижения</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="journal">
+            <section>
+              <h2 className="h-section text-[24px] md:text-[28px]">Дни на сайте</h2>
+              <div className="mt-6">
+                <VisitCalendar days={data.visitDays} today={today} />
+              </div>
+            </section>
+
+            <div className="mt-16 grid gap-10 lg:grid-cols-3">
+              <section data-reveal className="border border-line-strong bg-surface p-6">
+                <h2 className="h-section text-[22px]">Арена · 1 на 1</h2>
+                <p className="mt-4 flex items-baseline gap-3">
+                  <span className="num text-[64px]">
+                    <TextFx variant="odometer" text={String(data.arena.wins)} />
+                  </span>
+                  <span className="text-paper/85">
+                    {data.arena.wins === 1 ? 'победа' : data.arena.wins > 1 && data.arena.wins < 5 ? 'победы' : 'побед'} из{' '}
+                    {data.arena.totalMatches}
+                  </span>
+                </p>
+                <div className="mt-4 h-2 bg-line-strong" aria-hidden>
+                  <div className="h-full bg-paper" style={{ width: `${data.arena.winRate}%` }} />
+                </div>
+                <p className="mt-3 text-[15px] text-paper/85">
+                  {data.arena.winRate}% побед · сдался {data.arena.forfeits}
+                </p>
+                <Link href="/arena" className="arrow-nudge mt-6 inline-block text-[16px] text-paper">
+                  Сыграть матч <span className="arrow">→</span>
+                </Link>
+              </section>
+
+              <section data-reveal style={d(100)}>
+                <h2 className="h-section text-[22px]">Отправки</h2>
+                <Rows
+                  rows={[
+                    { k: 'Всего', v: data.totalSubmissions },
+                    { k: 'Верных', v: data.correctSubmissions },
+                    { k: 'Верных отправок', v: `${data.successRate}%` },
+                    { k: 'Среднее время', v: `${data.averageTime} с` },
+                    { k: 'Лучшее время', v: data.bestTime ? `${data.bestTime} с` : '—' },
+                  ]}
+                />
+              </section>
+
+              <section data-reveal style={d(200)}>
+                <h2 className="h-section text-[22px]">Аккаунт</h2>
+                <Rows
+                  rows={[
+                    { k: 'Имя', v: name },
+                    { k: 'С нами с', v: data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('ru-RU') : '—' },
+                    { k: 'Задач в тренажёре', v: data.totalProblems },
+                  ]}
+                />
+              </section>
+            </div>
+
+            {children}
+          </TabsContent>
+
+          <TabsContent value="awards">
+            <Achievements data={data} />
+          </TabsContent>
+        </Tabs>
       </div>
     </>
   );

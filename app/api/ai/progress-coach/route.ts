@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
     // Use the signed-in user, not a userId from the request body, so nobody
     // can request someone else's progress report.
-    const { userId } = await auth()
+    const { userId, getToken } = await auth()
     if (!userId) {
       return NextResponse.json(
         { enabled: true, error: 'Please sign in to use the AI coach.' } satisfies ProgressCoachResponse,
@@ -65,6 +65,16 @@ export async function POST(request: NextRequest) {
     }
 
     const convex = new ConvexHttpClient(convexUrl)
+    // Convex now reads the caller from the Clerk token instead of a userId
+    // argument, so the token has to travel with these server-side calls.
+    const convexToken = await getToken({ template: 'convex' })
+    if (!convexToken) {
+      return NextResponse.json(
+        { enabled: true, error: 'Could not load your progress right now. Please try again in a minute.' } satisfies ProgressCoachResponse,
+        { status: 500 },
+      )
+    }
+    convex.setAuth(convexToken)
 
     // IMPORTANT:
     // To avoid breaking prod when new Convex queries are not deployed yet,
@@ -78,7 +88,7 @@ export async function POST(request: NextRequest) {
     }> = []
 
     try {
-      userSubmissions = await convex.query(api.submissions.getUserSubmissions, { userId })
+      userSubmissions = await convex.query(api.submissions.getUserSubmissions, {})
     } catch (e) {
       console.error('Progress coach Convex error:', e)
       return NextResponse.json(
@@ -89,7 +99,7 @@ export async function POST(request: NextRequest) {
 
     let user: { currentStreak: number; lastStreakUpdate?: number } | null = null
     try {
-      user = await convex.query(api.users.getUserById, { userId })
+      user = await convex.query(api.users.getUserById, {})
     } catch (e) {
       console.error('Progress coach Convex error:', e)
       return NextResponse.json(

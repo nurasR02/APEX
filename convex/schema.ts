@@ -6,13 +6,18 @@ export default defineSchema({
     userId: v.string(), // Clerk user ID
     username: v.optional(v.string()), // Optional username if not in Clerk yet
     totalSolved: v.number(), // Total problems solved correctly
+    totalSubmissions: v.optional(v.number()), // Counter: counting rows pulled every stored solution with it
+    wins: v.optional(v.number()), // Counter: the leaderboard used to scan the whole matches table
+    matchesPlayed: v.optional(v.number()), // Counter, same reason
     currentStreak: v.number(), // Current streak of daily practice
     lastStreakUpdate: v.optional(v.number()), // Last date when streak was updated (start of day timestamp)
     bestTime: v.optional(v.number()), // Best time taken (in seconds) or null
+    visitDays: v.optional(v.array(v.number())), // Local day starts the user opened the site, for the calendar
     joinedAt: v.number(), // Timestamp when user joined
   })
     .index("by_userId", ["userId"])
-    .index("by_username", ["username"]),
+    .index("by_username", ["username"])
+    .index("by_wins", ["wins"]),
 
   submissions: defineTable({
     userId: v.string(), // Clerk user ID

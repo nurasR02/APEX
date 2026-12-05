@@ -7,19 +7,18 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "postbuild": "next-sitemap"
+    "postbuild": "next-sitemap",
+    "test": "tsc lib/streak.ts lib/identicon.ts lib/progress.ts --outDir .test-build --module esnext --target es2022 --moduleResolution bundler && sed -i \"s#from '\\./\\([a-z]*\\)'#from './\\1.js'#g\" .test-build/*.js && node --test lib/*.test.mjs"
   },
   "dependencies": {
     "@clerk/localizations": "^4.29.2",
     "@clerk/nextjs": "^7.12.0",
-    "@fontsource/montserrat": "^5.2.6",
     "@monaco-editor/react": "^4.7.0",
     "@radix-ui/react-select": "^2.2.5",
     "@radix-ui/react-separator": "^1.1.7",
     "@radix-ui/react-slot": "^1.2.3",
     "@radix-ui/react-tabs": "^1.1.12",
     "@vercel/analytics": "^1.5.0",
-    "axios": "^1.11.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "convex": "^1.25.4",

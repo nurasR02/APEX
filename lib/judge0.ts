@@ -9,30 +9,6 @@ export const LANGUAGE_IDS = {
 
 export type SupportedLanguage = keyof typeof LANGUAGE_IDS;
 
-interface Judge0Submission {
-  source_code: string;
-  language_id: number;
-  stdin?: string;
-  expected_output?: string;
-}
-
-interface Judge0Response {
-  token: string;
-}
-
-interface Judge0Result {
-  stdout: string | null;
-  stderr: string | null;
-  compile_output: string | null;
-  message: string | null;
-  status: {
-    id: number;
-    description: string;
-  };
-  time: string;
-  memory: number;
-}
-
 const WANDBOX_COMPILERS: Record<SupportedLanguage, string> = {
   python: 'cpython-3.12.16',
   javascript: 'nodejs-20.17.0',
@@ -119,18 +95,6 @@ export class Judge0Service {
     executionTime: string;
     memory: number;
   }> {
-    const languageId = LANGUAGE_IDS[language];
-    
-    if (!languageId) {
-      throw new Error(`Unsupported language: ${language}`);
-    }
-
-    const submission: Judge0Submission = {
-      source_code: code,
-      language_id: languageId,
-      stdin: input || '',
-    };
-
     const started = Date.now();
     const result = await runOnWandbox(code, language, input || '');
     const elapsed = ((Date.now() - started) / 1000).toFixed(3);
