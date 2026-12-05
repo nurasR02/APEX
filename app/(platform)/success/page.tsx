@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { getProblemById, getIdealSolution } from '@/lib/problems';
+import { getProblemById } from '@/lib/problems';
 import { SupportedLanguage } from '@/lib/judge0';
 import { ENABLE_AI_EVALUATION } from '@/lib/ai/aiToggle';
 import { DIFFICULTY_LABEL, LANGUAGE_LABEL, formatSeconds } from '@/lib/apex/platform';
@@ -80,7 +80,10 @@ function SuccessPageContent() {
       }
       
       // Use pre-stored ideal solution in the user's language
-      setIdealSolution(getIdealSolution(problem, data.language));
+      fetch(`/api/solution?problemId=${encodeURIComponent(problem.id)}&language=${encodeURIComponent(data.language)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body) => setIdealSolution(body?.solution ?? ''))
+        .catch(() => setIdealSolution(''));
     } catch (error) {
       console.error('Error loading ideal solution:', error);
       setIdealSolution('Эталонное решение сейчас недоступно.');
@@ -119,7 +122,7 @@ function SuccessPageContent() {
 
         const data = (await res.json().catch(() => ({ enabled: true, error: 'Сервер занят. Попробуйте через минуту.' }))) as AiEvaluationResponse;
         setAiResult(data);
-      } catch (e) {
+      } catch {
         setAiResult({
           enabled: true,
           error: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',

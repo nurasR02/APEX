@@ -57,7 +57,7 @@ export default function PlatformHeader() {
           {isSignedIn ? (
             <UserButton appearance={{ elements: { avatarBox: 'h-8 w-8 rounded-none' } }} />
           ) : (
-            <AccountButton tone="ghost" />
+            <AccountButton />
           )}
         </div>
       </div>

@@ -8,7 +8,6 @@ import StagesRoute from '@/components/apex/StagesRoute';
 import Steps from '@/components/apex/Steps';
 import Faq from '@/components/apex/Faq';
 import Marquee from '@/components/apex/Marquee';
-import SectionNav, { type NavSection } from '@/components/apex/SectionNav';
 import NewbieRoute from '@/components/apex/NewbieRoute';
 import TrainerDemo from '@/components/apex/demos/TrainerDemo';
 import BoardDemo from '@/components/apex/demos/BoardDemo';
@@ -17,18 +16,6 @@ import TextFx from '@/components/apex/motion/TextFx';
 import PortalScene from '@/components/apex/scroll/PortalScene';
 import NightScene from '@/components/apex/scroll/NightScene';
 import { EVENTS, HANDLES, LINKS, NEXT_PEAK, SITE_FAQ, STAGES } from '@/lib/apex/content';
-
-const SECTIONS: NavSection[] = [
-  { id: 'intro', label: 'Введение', hint: 'Что такое Apex HQ' },
-  { id: 'inside', label: 'Что внутри', hint: 'Хакатоны, воркшопы, табло, чат' },
-  { id: 'build', label: 'Как мы работаем', hint: 'Код важнее слайдов' },
-  { id: 'board', label: 'Табло', hint: 'Команды в реальном времени' },
-  { id: 'hackathon', label: 'Этапы', hint: 'Регистрация, онлайн, офлайн' },
-  { id: 'path', label: 'Путь участника', hint: 'Пять шагов до вершины' },
-  { id: 'community', label: 'Сообщество', hint: 'Команда и чат' },
-  { id: 'faq', label: 'Вопросы', hint: 'Коротко о главном' },
-  { id: 'start', label: 'Старт', hint: 'Анонсы и сотрудничество' },
-];
 
 const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties;
 
@@ -67,7 +54,6 @@ export default function HomePage() {
   return (
     <>
       <IntroCurtain />
-      <SectionNav sections={SECTIONS} />
 
       {/* 01 · Intro: the mountain. Relief logo full width, night above. */}
       <section id="intro" className="relative scroll-mt-24 overflow-hidden pt-36 pb-14 md:pt-44 md:pb-20 xl:pt-32">

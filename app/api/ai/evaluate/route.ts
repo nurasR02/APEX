@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { ENABLE_AI_EVALUATION } from '@/lib/ai/aiToggle'
-import { getProblemById, getIdealSolution } from '@/lib/problems'
+import { getProblemById } from '@/lib/problems'
+import { getIdealSolution } from '@/lib/problemsPrivate'
 import { isSupportedLanguage, type SupportedLanguage } from '@/lib/judge0'
+import { auth } from '@clerk/nextjs/server'
 import { rateLimit, readJson, MAX_CODE_LENGTH } from '@/lib/apiGuard'
 
 type EvaluateRequest = {
@@ -28,6 +30,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ enabled: false } satisfies EvaluateResponse)
     }
 
+    const { userId } = await auth()
+    if (!userId) {
+      return NextResponse.json(
+        { enabled: true, error: 'Please sign in to use the AI reviewer.' } satisfies EvaluateResponse,
+        { status: 401 },
+      )
+    }
+
     const limited = await rateLimit(request, 'ai', { enabled: true })
     if (limited) return limited
 
@@ -51,7 +61,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const idealSolution = getIdealSolution(problem, language)
+    const idealSolution = getIdealSolution(problemId, language)
 
     const openaiApiKey = (process.env.XAI_API_KEY || process.env.OPENAI_API_KEY)
     if (!openaiApiKey) {

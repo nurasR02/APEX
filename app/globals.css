@@ -430,19 +430,6 @@ html {
   transform: translateX(4px);
 }
 
-/* section navigator: always under the header, centred (never in the header row, where it ran into the menu) */
-.section-nav {
-  top: 68px;
-}
-.section-nav-box {
-  max-width: 300px;
-}
-@media (min-width: 768px) {
-  .section-nav {
-    top: 84px;
-  }
-}
-
 /* TextFx: sunset wave (discrete steps, no smooth colour blend) and isoline shockwave */
 @keyframes apex-sunset {
   0% {

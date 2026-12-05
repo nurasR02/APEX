@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { auth } from '@clerk/nextjs/server'
 import { Judge0Service, CodeRunnerUnavailableError, isSupportedLanguage } from '@/lib/judge0'
 import { rateLimit, readJson, errorResponse, MAX_CODE_LENGTH, MAX_STDIN_LENGTH } from '@/lib/apiGuard'
 
 export const maxDuration = 30
 
 export async function POST(request: NextRequest) {
+  const { userId } = await auth()
+  if (!userId) return errorResponse(401, 'Please sign in first.')
+
   const limited = await rateLimit(request, 'run')
   if (limited) return limited
 

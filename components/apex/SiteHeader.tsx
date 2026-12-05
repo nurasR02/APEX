@@ -10,35 +10,37 @@ import AccountButton from './AccountButton';
 export default function SiteHeader({ right }: { right?: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   return (
-    <header
-      className={`fixed inset-x-0 top-0 z-50 transition-colors duration-200 ${
-        scrolled || open ? 'bg-night/95 backdrop-blur-sm' : 'bg-transparent'
-      }`}
-    >
-      <div className="container-apex flex h-16 items-center gap-6 md:h-20">
-        <Link href="/" className="text-[22px] md:text-[26px]" aria-label="Apex HQ — на главную">
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-night">
+      <div className="container-apex flex h-16 items-center gap-5 md:h-20 md:gap-7">
+        <button
+          type="button"
+          className="flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-[5px] border-[1.5px] border-paper transition-colors hover:bg-paper/10"
+          aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
+          aria-expanded={open}
+          aria-controls="site-menu"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className={`h-[2px] w-5 bg-paper transition-transform ${open ? 'translate-y-[7px] rotate-45' : ''}`} />
+          <span className={`h-[2px] w-5 bg-paper transition-opacity ${open ? 'opacity-0' : ''}`} />
+          <span className={`h-[2px] w-5 bg-paper transition-transform ${open ? '-translate-y-[7px] -rotate-45' : ''}`} />
+        </button>
+
+        <Link href="/" className="shrink-0 text-[22px] md:text-[26px]" aria-label="Apex HQ — на главную">
           <LogoSolid />
         </Link>
 
-        <nav className="ml-auto hidden items-center gap-8 md:flex" aria-label="Основная навигация">
+        <nav className="hidden items-center gap-7 lg:flex" aria-label="Основная навигация">
           {NAV.map((item) => {
             const active = pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`text-[15px] transition-colors hover:text-paper ${active ? 'text-paper' : 'text-paper/85'}`}
+                className={`whitespace-nowrap text-[15px] transition-colors hover:text-paper ${active ? 'text-paper' : 'text-paper/85'}`}
                 aria-current={active ? 'page' : undefined}
               >
                 {item.label}
@@ -47,25 +49,16 @@ export default function SiteHeader({ right }: { right?: ReactNode }) {
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-3 md:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-3">
           {right}
-          <AccountButton className="hidden sm:inline-flex" />
-          <button
-            type="button"
-            className="flex h-10 w-10 flex-col items-center justify-center gap-[5px] md:hidden"
-            aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
-            aria-expanded={open}
-            onClick={() => setOpen((v) => !v)}
-          >
-            <span className={`h-[2px] w-6 bg-paper transition-transform ${open ? 'translate-y-[7px] rotate-45' : ''}`} />
-            <span className={`h-[2px] w-6 bg-paper transition-opacity ${open ? 'opacity-0' : ''}`} />
-            <span className={`h-[2px] w-6 bg-paper transition-transform ${open ? '-translate-y-[7px] -rotate-45' : ''}`} />
-          </button>
+          <span className="hidden items-center gap-3 sm:flex">
+            <AccountButton />
+          </span>
         </div>
       </div>
 
       {open && (
-        <nav className="container-apex border-t border-line pb-6 md:hidden" aria-label="Мобильная навигация">
+        <nav id="site-menu" className="container-apex border-t border-line pb-6" aria-label="Меню">
           <ul className="flex flex-col">
             {NAV.map((item) => (
               <li key={item.href} className="border-b border-line">
@@ -76,7 +69,9 @@ export default function SiteHeader({ right }: { right?: ReactNode }) {
               </li>
             ))}
           </ul>
-          <AccountButton className="mt-6 w-full" />
+          <div className="mt-6 flex flex-col gap-3 sm:hidden">
+            <AccountButton className="w-full" />
+          </div>
         </nav>
       )}
     </header>

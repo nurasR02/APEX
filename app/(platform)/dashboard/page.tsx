@@ -55,10 +55,10 @@ type ProgressCoachResponse = {
 export default function DashboardPage() {
   const { userId, isLoaded } = useUser();
   
-  const userStats = useQuery(api.users.getUserStats, userId ? { userId } : "skip");
-  const submissionStats = useQuery(api.submissions.getUserSubmissionStats, userId ? { userId } : "skip");
-  const recentSubmissions = useQuery(api.submissions.getUserSubmissions, userId ? { userId } : "skip");
-  const arenaStats = useQuery(api.matches.getUserArenaStats, userId ? { userId } : "skip");
+  const userStats = useQuery(api.users.getUserStats, userId ? {} : "skip");
+  const submissionStats = useQuery(api.submissions.getUserSubmissionStats, userId ? {} : "skip");
+  const recentSubmissions = useQuery(api.submissions.getUserSubmissions, userId ? {} : "skip");
+  const arenaStats = useQuery(api.matches.getUserArenaStats, userId ? {} : "skip");
 
   const [rangeDays, setRangeDays] = useState<7 | 30 | 90>(30)
   const [aiLoading, setAiLoading] = useState(false)
@@ -81,7 +81,7 @@ export default function DashboardPage() {
 
       const data = (await res.json().catch(() => ({ enabled: true, error: 'Сервер занят. Попробуйте через минуту.' }))) as ProgressCoachResponse
       setAiResult(data)
-    } catch (e) {
+    } catch {
       setAiResult({
         enabled: true,
         error: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
@@ -107,10 +107,8 @@ export default function DashboardPage() {
       winRate: arenaStats?.winRate || 0,
       forfeits: arenaStats?.forfeits || 0,
     },
-    solves: (recentSubmissions || [])
-      .filter((s) => s.isCorrect)
-      .map((s) => ({ problemId: s.problemId, submittedAt: s.submittedAt })),
     totalProblems: getAllProblems().length,
+    visitDays: userStats?.visitDays || [],
   };
 
   return (

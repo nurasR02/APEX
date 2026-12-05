@@ -9,7 +9,7 @@ import { useUser } from '@/lib/hooks/useUser'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 
-import { PROBLEMS, TWO_SUM_PROBLEM } from '@/lib/problems'
+import { PROBLEMS } from '@/lib/problems'
 import { DIFFICULTY_LABEL } from '@/lib/apex/platform'
 import Link from 'next/link'
 import NightSteps from '@/components/apex/NightSteps'
@@ -37,7 +37,7 @@ export default function ArenaPage() {
   // Check if user already has an active match
   const activeMatch = useQuery(
     api.matches.getUserActiveMatch,
-    userId ? { userId } : "skip"
+    userId ? {} : "skip"
   )
 
 
@@ -51,7 +51,7 @@ export default function ArenaPage() {
   // Get user's match history
   const userMatches = useQuery(
     api.matches.getUserMatches,
-    userId ? { userId } : "skip"
+    userId ? {} : "skip"
   )
 
   // Check for existing active match on component mount
@@ -80,10 +80,7 @@ export default function ArenaPage() {
 
     try {
       // Try to create or join a match
-      const matchId = await createMatch({
-        userId,
-        problemId,
-      })
+      const matchId = await createMatch({ problemId })
 
       setCurrentMatchId(matchId)
       
@@ -102,7 +99,7 @@ export default function ArenaPage() {
     if (!userId) return
 
     try {
-      await cancelMatch({ userId })
+      await cancelMatch({})
       setIsSearching(false)
       setSelectedProblem(null)
       setCurrentMatchId(null)
@@ -171,7 +168,7 @@ export default function ArenaPage() {
               <span className="cursor-blink ml-2 inline-block h-[2px] w-[0.8em] bg-signal align-baseline" />
             </p>
             <h2 className="h-display mt-4 text-[40px] md:text-[64px]">
-              {PROBLEMS.find(p => p.id === selectedProblem)?.name ?? (selectedProblem === TWO_SUM_PROBLEM.id ? TWO_SUM_PROBLEM.name : 'Задача')}
+              {PROBLEMS.find(p => p.id === selectedProblem)?.name ?? 'Задача'}
             </h2>
             <p className="mt-4 max-w-md text-mist">Как только второй игрок выберет эту задачу, матч начнётся сам.</p>
             <Button variant="outline" onClick={handleCancelSearch} className="mt-8">
@@ -186,7 +183,7 @@ export default function ArenaPage() {
         <section className="lg:col-span-8">
           <h2 className="h-section text-[26px] md:text-[32px]">Задачи для матча</h2>
           <ul className="mt-6 border-t border-line">
-            {[...PROBLEMS, TWO_SUM_PROBLEM].map((problem, i) => (
+            {PROBLEMS.map((problem, i) => (
               <li
                 key={problem.id}
                 className="grid grid-cols-[40px_1fr] items-center gap-x-4 gap-y-3 border-b border-line py-5 sm:grid-cols-[48px_1fr_auto_auto]"
